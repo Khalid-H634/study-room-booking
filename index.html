@@ -100,8 +100,10 @@
   
   <div class="header-controls staff-only">
     <!-- ADDED HOME BUTTON HERE FOR ADMIN -->
-    <span onclick="show('screen-bookings')" style="cursor:pointer; text-decoration:underline; font-weight:bold;">Home</span>
-    <span style="font-weight:bold; color: var(--accent);">Administrator Mode</span>
+    <!-- Changed this to go to the search page -->
+  <span onclick="show('screen-search')" style="cursor:pointer; text-decoration:underline; font-weight:bold;">Home</span>
+    <span onclick="show('screen-bookings')" style="cursor:pointer; text-decoration:underline;">Admin Dashboard</span>
+    <span style="font-weight:bold; color: var(--accent); margin-left:10px;">Administrator Mode</span>
     <span style="cursor:pointer; text-decoration:underline;" onclick="logout()">Sign Out</span>
   </div>
 </header>
@@ -413,6 +415,10 @@
   }
 
   function searchRooms() {
+    if (currentUser.role === 'admin') {
+    alert("Administrators cannot book rooms. Please use the Admin Dashboard.");
+    return;
+  }
     if (bannedUsers[currentUser.student_id] && Date.now() < bannedUsers[currentUser.student_id]) return;
 
     const date = document.getElementById("date").value;
@@ -483,6 +489,9 @@
   }
 
   async function confirmBooking() {
+    if (currentUser.role === 'admin') {
+    return; 
+  }
     const s = currentSearch;
     if (isBooked(selectedRoom.id, s.date, s.time, s.duration)) {
       document.getElementById("reviewError").textContent = "Sorry, this room was just booked by someone else.";
