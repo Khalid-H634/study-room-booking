@@ -318,7 +318,7 @@
     }
   });
 
-    function show(id) {
+      function show(id) {
     document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
     document.getElementById(id).classList.add("active");
     window.scrollTo(0, 0);
@@ -326,7 +326,7 @@
     if (id === "screen-search") {
       checkBan();
       
-      // --- ADDED: Hide search if they have a booking ---
+      // HIDE SEARCH BAR IF THEY HAVE A BOOKING
       if (currentUser && currentUser.role === 'student') {
         const existingUserBookings = bookings.filter(b => b.user_id === currentUser.student_id);
         const searchBox = document.querySelector('.search-box');
@@ -338,7 +338,6 @@
           document.getElementById('searchError').textContent = "";
         }
       }
-      // -------------------------------------------------
     }
   }
   function toggleAdminCode() {
@@ -536,27 +535,29 @@
     show("screen-review");
   }
 
-   async function confirmBooking() {
+    async function confirmBooking() {
     if (currentUser.role === 'admin') {
       return; 
     }
 
-    // --- ADDED: Check if user already has a booking ---
-    const existingUserBookings = bookings.filter(b => b.user_id === currentUser.student_id);
-    if (existingUserBookings.length > 0) {
-      document.getElementById("reviewError").textContent = "You already have an active booking. Please cancel your current booking before making a new one.";
-      return;
+    // 1. CHECK IF USER ALREADY HAS A BOOKING
+    const existingBookings = bookings.filter(b => b.user_id === currentUser.student_id);
+    if (existingBookings.length > 0) {
+      document.getElementById("reviewError").textContent = "Error: You already have an active booking. You cannot book another room until you cancel your current one.";
+      return; // This STOPS the booking from happening
     }
-    // ---------------------------------------------------
 
+    // 2. Check if room is booked by someone else
     const s = currentSearch;
     if (isBooked(selectedRoom.id, s.date, s.time, s.duration)) {
       document.getElementById("reviewError").textContent = "Sorry, this room was just booked by someone else.";
       return;
     }
 
+    // 3. Double confirmation popup
     if (!confirm(`Are you sure you want to book ${selectedRoom.name} on ${s.date} at ${s.time}?`)) return;
     
+    // 4. Save to Supabase
     const ref = "BK-" + Math.floor(100000 + Math.random() * 900000);
     
     const { error } = await supabaseClient.from('bookings').insert([{
