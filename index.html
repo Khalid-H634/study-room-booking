@@ -318,14 +318,29 @@
     }
   });
 
-  function show(id) {
+    function show(id) {
     document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
     document.getElementById(id).classList.add("active");
     window.scrollTo(0, 0);
     if (id === "screen-bookings") renderBookings();
-    if (id === "screen-search") checkBan();
+    if (id === "screen-search") {
+      checkBan();
+      
+      // --- ADDED: Hide search if they have a booking ---
+      if (currentUser && currentUser.role === 'student') {
+        const existingUserBookings = bookings.filter(b => b.user_id === currentUser.student_id);
+        const searchBox = document.querySelector('.search-box');
+        if (existingUserBookings.length > 0) {
+          searchBox.style.display = 'none';
+          document.getElementById('searchError').textContent = "You already have an active booking. Please cancel it in 'My Bookings' to search for a new room.";
+        } else {
+          searchBox.style.display = 'grid';
+          document.getElementById('searchError').textContent = "";
+        }
+      }
+      // -------------------------------------------------
+    }
   }
-
   function toggleAdminCode() {
     const role = document.getElementById('regRole').value;
     document.getElementById('adminCodeDiv').style.display = role === 'admin' ? 'block' : 'none';
@@ -521,10 +536,19 @@
     show("screen-review");
   }
 
-  async function confirmBooking() {
+   async function confirmBooking() {
     if (currentUser.role === 'admin') {
-    return; 
-  }
+      return; 
+    }
+
+    // --- ADDED: Check if user already has a booking ---
+    const existingUserBookings = bookings.filter(b => b.user_id === currentUser.student_id);
+    if (existingUserBookings.length > 0) {
+      document.getElementById("reviewError").textContent = "You already have an active booking. Please cancel your current booking before making a new one.";
+      return;
+    }
+    // ---------------------------------------------------
+
     const s = currentSearch;
     if (isBooked(selectedRoom.id, s.date, s.time, s.duration)) {
       document.getElementById("reviewError").textContent = "Sorry, this room was just booked by someone else.";
