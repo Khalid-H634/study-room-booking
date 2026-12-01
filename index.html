@@ -636,13 +636,15 @@
       list.innerHTML = `<div style="text-align:center; padding:40px;">You have no upcoming bookings. <br><br><button class="btn-primary" onclick="show('screen-search')">Find a room</button></div>`;
     } else {
       list.innerHTML = myBookings.map(b => {
-        let actionBtn = `<button class="btn-danger" onclick="cancelBooking('${b.ref}')">Cancel</button>`;
-        let badge = `<span class="badge">Confirmed - Awaiting Check-in</span>`;
+        let actionBtn = "";
+        let badge = "";
         if (b.checked_in) {
           badge = `<span class="badge">Checked In</span>`;
-          actionBtn = ""; 
+          actionBtn = `<button class="btn-danger" onclick="undoCheckIn('${b.ref}')">Undo Check-in</button>`;
         } else {
-           actionBtn = `<button class="btn-success" onclick="checkIn('${b.ref}')">Check In</button> ` + actionBtn;
+           badge = `<span class="badge">Confirmed - Awaiting Check-in</span>`;
+           actionBtn = `<button class="btn-success" onclick="checkIn('${b.ref}')">Check In</button> 
+                        <button class="btn-danger" onclick="cancelBooking('${b.ref}')">Cancel</button>`;
         }
         return `
           <div class="booking-item">
@@ -662,6 +664,13 @@
   async function checkIn(ref) {
     if (confirm("Are you sure you want to check in? You cannot undo this action.")) {
       await supabaseClient.from('bookings').update({ checked_in: true }).eq('ref', ref);
+      await syncData();
+      renderBookings();
+    }
+  }
+    async function undoCheckIn(ref) {
+    if (confirm("Are you sure you want to undo your check-in?")) {
+      await supabaseClient.from('bookings').update({ checked_in: false }).eq('ref', ref);
       await syncData();
       renderBookings();
     }
