@@ -90,11 +90,17 @@
     <img src="images/logo.PNG" alt="Logo" onerror="this.style.display='none'">
     <h1>University Library Study Rooms</h1>
   </div>
+  
   <div class="header-controls student-only">
+    <!-- ADDED HOME BUTTON -->
+    <span onclick="show('screen-search')" style="cursor:pointer; text-decoration:underline; font-weight:bold;">Home</span>
     <span onclick="show('screen-bookings')" style="cursor:pointer; text-decoration:underline;">My Bookings</span>
     <span style="cursor:pointer; text-decoration:underline;" onclick="logout()">Sign Out</span>
   </div>
+  
   <div class="header-controls staff-only">
+    <!-- ADDED HOME BUTTON HERE FOR ADMIN -->
+    <span onclick="show('screen-bookings')" style="cursor:pointer; text-decoration:underline; font-weight:bold;">Home</span>
     <span style="font-weight:bold; color: var(--accent);">Administrator Mode</span>
     <span style="cursor:pointer; text-decoration:underline;" onclick="logout()">Sign Out</span>
   </div>
@@ -134,8 +140,8 @@
       </div>
       <div id="adminCodeDiv" style="display:none; margin-bottom:10px;">
         <div class="search-input-group" style="border:1px solid var(--border);">
-          <label style="color:var(--danger);">Institution Code (Hint: 000000)</label>
-          <input type="password" id="adminCode" placeholder="Enter 6-digit code">
+          <label style="color:var(--danger);">Institution Code</label>
+          <input type="password" id="adminCode" placeholder="Enter institution code">
         </div>
       </div>
       <button class="btn-primary" style="width:100%; padding:12px;" onclick="register()">Register</button>
