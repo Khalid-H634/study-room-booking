@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>University Library - Study Room Booking</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --primary: #003580; --primary-hover: #00224f; --accent: #febb02; 
+    --success: #008234; --danger: #d4111e; --bg-gray: #f5f5f5;
+    --text-dark: #1a1a1a; --text-muted: #595959; --border: #cccccc;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Inter', sans-serif; color: var(--text-dark); line-height: 1.5; background: linear-gradient(rgba(245, 245, 245, 0.85), rgba(245, 245, 245, 0.4)), url('images/olena-bohovyk-Ft_Wn-K5YH8-unsplash.jpg') center/cover fixed; }
+  header { background-color: var(--primary); color: white; padding: 15px 30px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; }
+  .logo-container { display: flex; align-items: center; gap: 15px; }
+  .logo-container img { height: 100px; border-radius: 4px; background: white; padding: 2px; }
+  header h1 { font-size: 1.2rem; font-weight: 700; }
+  .header-controls { display: flex; align-items: center; gap: 15px; font-size: 0.9rem; }
+  .screen { display: none; }
+  .screen.active { display: block; }
+  .auth-container { max-width: 400px; margin: 60px auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.15); border: 1px solid var(--border); }
+  .auth-container h2 { color: var(--primary); margin-bottom: 20px; }
+  .auth-switch { text-align: center; margin-top: 15px; font-size: 0.9rem; }
+  .auth-switch a { color: var(--primary); cursor: pointer; text-decoration: underline; }
+  .hero { background: linear-gradient(rgba(0, 53, 128, 0.7), rgba(0, 53, 128, 0.5)), url('images/thought-catalog-505eectW54k-unsplash.jpg') center/cover; padding: 60px 20px 100px 20px; text-align: center; color: white; position: relative; }
+  .hero h2 { font-size: 2.5rem; margin-bottom: 10px; text-shadow: 0 2px 4px rgba(0,0,0,0.5); }
+  .hero p { font-size: 1.2rem; margin-bottom: 40px; text-shadow: 0 1px 3px rgba(0,0,0,0.5); }
+  .search-box { background: var(--accent); padding: 6px; border-radius: 8px; max-width: 1000px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 4px; position: absolute; bottom: -30px; left: 50%; transform: translateX(-50%); width: 90%; box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
+  .search-input-group { background: white; padding: 10px; border-radius: 4px; border: 1px solid var(--border); text-align: left; }
+  .search-input-group label { display: block; font-size: 0.75rem; font-weight: 700; color: var(--text-muted); margin-bottom: 4px; }
+  .search-input-group input, .search-input-group select { width: 100%; border: none; font-size: 1rem; font-family: inherit; outline: none; }
+  .btn-search { background-color: var(--primary); color: white; font-size: 1.1rem; font-weight: 700; border: none; border-radius: 4px; cursor: pointer; padding: 15px 20px; transition: 0.2s; }
+  .btn-search:hover { background-color: var(--primary-hover); }
+  .btn-search:disabled { background-color: gray; cursor: not-allowed; }
+  main { max-width: 1100px; margin: 60px auto 40px auto; padding: 20px; }
+  .results-header { margin-bottom: 20px; background: white; padding: 15px; border-radius: 8px; border: 1px solid var(--border);}
+  .results-header h2 { color: var(--primary); }
+  .room-grid { display: flex; flex-direction: column; gap: 15px; }
+  .room-card { display: flex; background: white; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; transition: 0.2s; }
+  .room-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+  .room-img { width: 250px; height: 200px; object-fit: cover; background: #ddd; }
+  .room-info { padding: 15px 20px; flex: 1; display: flex; flex-direction: column; }
+  .room-title { font-size: 1.3rem; color: var(--primary); font-weight: 700; margin-bottom: 5px; }
+  .room-badges { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  .badge { font-size: 0.75rem; font-weight: 700; padding: 3px 8px; border-radius: 4px; background: #e7f5ec; color: var(--success); }
+  .badge.blue { background: #e6f0fa; color: var(--primary); }
+  .badge.unavailable { background: #fce8e8; color: var(--danger); }
+  .badge.banned { background: #333; color: white; }
+  .room-features { font-size: 0.9rem; color: var(--text-muted); margin-bottom: 15px; flex: 1; }
+  .room-action { text-align: right; display: flex; flex-direction: column; justify-content: flex-end; }
+  .btn-primary { background: var(--primary); color: white; border: none; padding: 10px 20px; border-radius: 4px; font-weight: 600; cursor: pointer; transition: 0.2s; }
+  .btn-primary:hover { background: var(--primary-hover); }
+  .btn-primary:disabled { background: #ccc; cursor: not-allowed; }
+  .btn-secondary { background: white; color: var(--primary); border: 1px solid var(--primary); padding: 8px 15px; border-radius: 4px; font-weight: 600; cursor: pointer; }
+  .btn-danger { background: white; color: var(--danger); border: 1px solid var(--danger); padding: 8px 15px; border-radius: 4px; font-weight: 600; cursor: pointer; }
+  .btn-success { background: var(--success); color: white; border: none; padding: 8px 15px; border-radius: 4px; font-weight: 600; cursor: pointer; }
+  .btn-delete { background: #333; color: white; border: none; padding: 8px 15px; border-radius: 4px; font-weight: 600; cursor: pointer; }
+  .btn-delete:hover { background: #000; }
+  .dashboard-section { background: white; padding: 20px; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+  .dashboard-section h3 { color: var(--primary); margin-bottom: 15px; border-bottom: 2px solid var(--bg-gray); padding-bottom: 10px; }
+  .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; margin-bottom: 20px; }
+  .stat-card { background: #e8eef8; border: 1px solid #c9d1de; padding: 15px; border-radius: 8px; text-align: center; cursor: pointer; transition: 0.2s; }
+  .stat-card:hover { background: #d4e0f0; transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+  .stat-card h4 { color: var(--text-muted); font-size: 0.9rem; margin-bottom: 5px; }
+  .stat-card .number { font-size: 2rem; font-weight: 700; color: var(--primary); }
+  .booking-item { border: 1px solid var(--border); border-radius: 8px; padding: 15px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; background: #fafafa; }
+  .booking-info h4 { color: var(--primary); margin-bottom: 5px; font-size: 1.1rem; }
+  .booking-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  .user-row { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid #eee; }
+  .user-row:last-child { border-bottom: none; }
+  .catalog-box { background: #f8f9fa; border-left: 4px solid var(--primary); padding: 15px; margin-top: 20px; border-radius: 4px; font-size: 0.9rem; }
+  .error { color: var(--danger); font-weight: 600; margin-top: 10px; font-size: 0.9rem; }
+  .muted { color: var(--text-muted); font-size: 0.9rem; }
+  .staff-only { display: none; }
+  body.is-admin .staff-only { display: block; }
+  body.is-admin .student-only { display: none; }
+  .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center; }
+  .modal-content { background: white; padding: 20px; border-radius: 8px; width: 90%; max-width: 600px; max-height: 80vh; overflow-y: auto; }
+  .modal-content h3 { color: var(--primary); margin-bottom: 15px; }
+  @media (max-width: 768px) { .room-card { flex-direction: column; } .room-img { width: 100%; height: 200px; } .search-box { position: relative; bottom: 0; transform: none; left: 0; margin-top: 20px; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-container">
+    <img src="images/logo.png" alt="Logo" onerror="this.style.display='none'">
+    <h1>University Library Study Rooms</h1>
+  </div>
+  <div class="header-controls student-only">
+    <span onclick="show('screen-bookings')" style="cursor:pointer; text-decoration:underline;">My Bookings</span>
+    <span style="cursor:pointer; text-decoration:underline;" onclick="logout()">Sign Out</span>
+  </div>
+  <div class="header-controls staff-only">
+    <span style="font-weight:bold; color: var(--accent);">Administrator Mode</span>
+    <span style="cursor:pointer; text-decoration:underline;" onclick="logout()">Sign Out</span>
+  </div>
+</header>
+
+<main>
+  <section id="screen-login" class="screen active">
+    <div class="auth-container">
+      <h2>Sign in</h2>
+      <div class="search-input-group" style="border:1px solid var(--border); margin-bottom:15px;">
+        <label>Student / Staff ID</label>
+        <input type="text" id="loginId" placeholder="e.g. 123456">
+      </div>
+      <button class="btn-primary" style="width:100%; padding:12px;" onclick="login()">Continue</button>
+      <p id="loginError" class="error" role="alert"></p>
+      <div class="auth-switch">Don't have an account? <a onclick="show('screen-register')">Create one here</a></div>
+    </div>
+  </section>
+
+  <section id="screen-register" class="screen">
+    <div class="auth-container">
+      <h2>Create an account</h2>
+      <div class="search-input-group" style="border:1px solid var(--border); margin-bottom:10px;">
+        <label>Full Name</label>
+        <input type="text" id="regName" placeholder="John Doe" minlength="2" required>
+      </div>
+      <div class="search-input-group" style="border:1px solid var(--border); margin-bottom:10px;">
+        <label>Student/Staff ID</label>
+        <input type="text" id="regId" placeholder="6-digit ID (e.g. 123456)" maxlength="6" inputmode="numeric" required>
+      </div>
+      <div class="search-input-group" style="border:1px solid var(--border); margin-bottom:10px;">
+        <label>Role</label>
+        <select id="regRole" onchange="toggleAdminCode()">
+          <option value="student">Student</option>
+          <option value="admin">Library Staff (Admin)</option>
+        </select>
+      </div>
+      <div id="adminCodeDiv" style="display:none; margin-bottom:10px;">
+        <div class="search-input-group" style="border:1px solid var(--border);">
+          <label style="color:var(--danger);">Institution Code (Hint: 000000)</label>
+          <input type="password" id="adminCode" placeholder="Enter 6-digit code">
+        </div>
+      </div>
+      <button class="btn-primary" style="width:100%; padding:12px;" onclick="register()">Register</button>
+      <p id="regError" class="error" role="alert"></p>
+      <div class="auth-switch">Already have an account? <a onclick="show('screen-login')">Sign in here</a></div>
+    </div>
+  </section>
+
+  <section id="screen-search" class="screen">
+    <div class="hero">
+      <h2>Find your perfect study space</h2>
+      <p>Search available rooms across the Main and Science Libraries.</p>
+      <div class="search-box">
+        <div class="search-input-group"><label>Date</label><input type="date" id="date"></div>
+        <div class="search-input-group"><label>Start Time</label><input type="time" id="time" value="14:00"></div>
+        <div class="search-input-group">
+          <label>Duration</label>
+          <select id="duration"><option value="1">1 hour</option><option value="2" selected>2 hours</option><option value="3">3 hours</option></select>
+        </div>
+        <div class="search-input-group">
+          <label>Capacity</label>
+          <select id="capacity"><option value="1">1 Person</option><option value="4">4 People</option><option value="6">6+ People</option></select>
+        </div>
+        <button class="btn-search" onclick="searchRooms()">Search</button>
+      </div>
+    </div>
+    <div style="text-align:center; padding: 60px 20px; background: white; border-radius: 8px; border: 1px solid var(--border); margin-top: 40px;">
+       <h2 style="color: var(--primary); margin-bottom: 10px;">Welcome back, <span id="welcomeName"></span>!</h2>
+       <p class="muted">Use the search bar above to find a room, or <a href="#" onclick="show('screen-bookings')" style="color:var(--primary);">view your upcoming bookings</a>.</p>
+       <p id="searchError" class="error" style="margin-top:20px;"></p>
+       <div class="catalog-box" style="text-align:left; max-width: 600px; margin: 20px auto;">
+         <h3 style="color:var(--primary); margin-bottom:5px;">Room Numbering Catalog</h3>
+         <p><strong>L = Main Library</strong> | <strong>S = Science Library</strong></p>
+         <p><strong>First digit = Floor Number</strong></p>
+         <p class="muted" style="margin-top:5px;"><em>Example: <strong>L-201</strong> is in the <strong>Main Library</strong>, on the <strong>2nd Floor</strong>.</em></p>
+       </div>
+    </div>
+  </section>
+
+  <section id="screen-results" class="screen">
+    <div class="results-header">
+      <button class="btn-secondary" onclick="show('screen-search')" style="margin-bottom:15px;">← Change Search</button>
+      <h2 id="resultsSummary"></h2>
+      <p class="muted">All rooms are shown below. Rooms that do not fit your search or are booked are marked unavailable.</p>
+    </div>
+    <div class="room-grid" id="roomList"></div>
+  </section>
+
+  <section id="screen-review" class="screen">
+    <button class="btn-secondary" onclick="show('screen-results')" style="margin-bottom:20px;">← Back to Results</button>
+    <h2 style="color:var(--primary); margin-bottom:20px; background:white; padding:10px; border-radius:8px;">Review your reservation</h2>
+    <div style="display:flex; gap:20px; flex-wrap:wrap;">
+      <div style="flex:1; min-width:300px; background:white; border:1px solid var(--border); border-radius:8px; padding:20px;" id="reviewCard"></div>
+      <div style="width:300px; background:#f9f9f9; border:1px solid var(--border); border-radius:8px; padding:20px; align-self:flex-start;">
+        <h3 style="margin-bottom:10px;">Booking Policy</h3>
+        <p class="muted" style="font-size:0.85rem; margin-bottom:15px;">Bookings are limited to 3 hours. You must check in within 25 minutes of your start time using the "My Bookings" page. Failure to check in will result in an automatic 24-hour ban.</p>
+        <button class="btn-primary" style="width:100%; padding:15px;" onclick="confirmBooking()">Confirm Reservation</button>
+        <p id="reviewError" class="error"></p>
+      </div>
+    </div>
+    <div id="confirmation" style="display:none; margin-top:20px; padding:20px; background:#e7f5ec; border:1px solid var(--success); border-radius:8px;"></div>
+  </section>
+
+  <section id="screen-bookings" class="screen">
+    <div class="student-only">
+      <h2 style="color:var(--primary); margin-bottom:20px; background:white; padding:10px; border-radius:8px;">My Bookings</h2>
+      <div id="banWarning" style="display:none; background:#fce8e8; border:1px solid var(--danger); padding:20px; border-radius:8px; margin-bottom:20px;">
+        <h3 style="color:var(--danger); margin-bottom:5px;">Account Suspended</h3>
+        <p>You missed a check-in. You are banned from booking for 24 hours.</p>
+      </div>
+      <div class="dashboard-section" id="bookingsList"></div>
+    </div>
+
+    <div class="staff-only">
+      <h2 style="color:var(--primary); margin-bottom:20px; background:white; padding:10px; border-radius:8px;">Admin Dashboard</h2>
+      <div class="dashboard-section">
+        <h3>System Overview (Click cards for details)</h3>
+        <div class="stats-grid">
+          <div class="stat-card" onclick="showRoomModal('all')"><h4>Total Rooms</h4><div class="number" id="totalRooms">0</div></div>
+          <div class="stat-card" onclick="showRoomModal('available')"><h4>Available Rooms</h4><div class="number" id="availableRooms">0</div></div>
+          <div class="stat-card" onclick="show('screen-bookings'); window.scrollTo(0, document.getElementById('adminUserList').offsetTop - 100);"><h4>Total Users</h4><div class="number" id="totalUsers">0</div></div>
+          <div class="stat-card" onclick="show('screen-bookings'); window.scrollTo(0, document.getElementById('adminBookingList').offsetTop - 100);"><h4>Total Bookings</h4><div class="number" id="totalBookings">0</div></div>
+        </div>
+      </div>
+      <div class="dashboard-section" id="adminUserList">
+        <h3>Registered Users</h3>
+        <div id="adminUserListContent"></div>
+      </div>
+      <div class="dashboard-section" id="adminBookingList">
+        <h3>All System Bookings</h3>
+        <div id="adminBookingListContent"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="roomModal" class="modal-overlay">
+  <div class="modal-content">
+    <h3 id="modalTitle">Room Details</h3>
+    <div id="modalBody"></div>
+    <button class="btn-primary" style="margin-top:15px; width:100%;" onclick="closeModal()">Close</button>
+  </div>
+</div>
+
+<footer style="text-align: center; padding: 20px; color: #888; font-size: 0.8rem; margin-top: 40px; background: white;">
+  Images provided by Unsplash. Prototype developed for ICS 377.
+</footer>
+
+<script>
+
+  const SUPABASE_URL = 'https://sitamqnhumpummwbfxrp.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_KjDLHcWX2R_qLQx5zqdSzA_GJloIdhx'; 
+  
+  const { createClient } = supabase;
+  const supabaseClient = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  const ROOMS = [
+    { id:"L-101", name:"L-101 Focus Pod", capacity:1, equipment:[], accessible:false, location:"Main Library, Floor 1", img:"images/nick-morrison-FHnnjk1Yj7Y-unsplash.jpg" },
+    { id:"L-102", name:"L-102 Quiet Study", capacity:2, equipment:[], accessible:true, location:"Main Library, Floor 1", img:"images/iewek-gnos-hhUx08PuYpc-unsplash.jpg" },
+    { id:"S-101", name:"S-101 Study Nook", capacity:2, equipment:[], accessible:true, location:"Science Library, Floor 1", img:"images/aaron-burden-QJDzYT_K8Xg-unsplash.jpg" },
+    { id:"L-201", name:"L-201 Group Room", capacity:6, equipment:["Whiteboard","Monitor"], accessible:false, location:"Main Library, Floor 2", img:"images/emil-widlund-xrbbXIXAWY0-unsplash.jpg" },
+    { id:"L-202", name:"L-202 Accessible Group", capacity:4, equipment:["Whiteboard"], accessible:true, location:"Main Library, Floor 2", img:"images/declan-sun-snZA7Zcj7H8-unsplash.jpg" },
+    { id:"S-201", name:"S-201 Science Group", capacity:5, equipment:["Monitor"], accessible:false, location:"Science Library, Floor 2", img:"images/nick-morrison-FHnnjk1Yj7Y-unsplash.jpg" },
+    { id:"S-301", name:"S-301 Project Space", capacity:8, equipment:["Whiteboard","Monitor"], accessible:true, location:"Science Library, Floor 3", img:"images/emil-widlund-xrbbXIXAWY0-unsplash.jpg" },
+    { id:"L-301", name:"L-301 Large Conference", capacity:10, equipment:["Whiteboard","Monitor","Projector"], accessible:true, location:"Main Library, Floor 3", img:"images/declan-sun-snZA7Zcj7H8-unsplash.jpg" },
+    { id:"L-401", name:"L-401 Silent Zone", capacity:1, equipment:[], accessible:false, location:"Main Library, Floor 4", img:"images/iewek-gnos-hhUx08PuYpc-unsplash.jpg" },
+    { id:"S-401", name:"S-401 Innovation Lab", capacity:12, equipment:["Monitor","Whiteboard"], accessible:true, location:"Science Library, Floor 4", img:"images/aaron-burden-QJDzYT_K8Xg-unsplash.jpg" }
+  ];
+
+  let users = [];
+  let bookings = [];
+  let bannedUsers = {}; 
+  let currentUser = null;
+  let selectedRoom = null;
+  let currentSearch = {};
+
+  async function syncData() {
+    const { data: userData } = await supabaseClient.from('users').select('*');
+    if (userData) users = userData;
+
+    const { data: bookingData } = await supabaseClient.from('bookings').select('*');
+    if (bookingData) bookings = bookingData;
+
+    const { data: banData } = await supabaseClient.from('bans').select('*');
+    if (banData) {
+      bannedUsers = {};
+      banData.forEach(b => bannedUsers[b.user_id] = b.ban_until);
+    }
+    
+    const savedUser = localStorage.getItem('currentUser');
+    if (savedUser) currentUser = JSON.parse(savedUser);
+  }
+
+  document.addEventListener("DOMContentLoaded", async () => {
+    const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+    document.getElementById("date").value = tomorrow.toISOString().slice(0,10);
+    
+    await syncData();
+    await autoProcessNoShows();
+
+    if (currentUser) {
+      if (currentUser.role === 'admin') {
+        document.body.classList.add('is-admin');
+        show('screen-bookings');
+      } else {
+        document.body.classList.add('is-student');
+        document.getElementById('welcomeName').textContent = currentUser.name;
+        checkBanAndRoute();
+      }
+    } else {
+      show('screen-login');
+    }
+  });
+
+  function show(id) {
+    document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+    document.getElementById(id).classList.add("active");
+    window.scrollTo(0, 0);
+    if (id === "screen-bookings") renderBookings();
+    if (id === "screen-search") checkBan();
+  }
+
+  function toggleAdminCode() {
+    const role = document.getElementById('regRole').value;
+    document.getElementById('adminCodeDiv').style.display = role === 'admin' ? 'block' : 'none';
+  }
+
+  async function register() {
+    const name = document.getElementById('regName').value.trim();
+    const id = document.getElementById('regId').value.trim();
+    const role = document.getElementById('regRole').value;
+    const code = document.getElementById('adminCode').value.trim();
+    
+    if (!name || !id) { document.getElementById('regError').textContent = "Name and ID are required."; return; }
+    if (name.length < 2) { document.getElementById('regError').textContent = "Name must be at least 2 characters."; return; }
+    if (!/^\d{6}$/.test(id)) { document.getElementById('regError').textContent = "ID must be exactly 6 digits."; return; }
+    if (role === 'admin' && code !== '000000') { document.getElementById('regError').textContent = "Invalid Institution Code."; return; }
+    if (users.find(u => u.student_id === id)) { document.getElementById('regError').textContent = "This ID is already registered."; return; }
+    
+    const { error } = await supabaseClient.from('users').insert([{ name: name, student_id: id, role: role }]);
+    if (error) { document.getElementById('regError').textContent = "Database error: " + error.message; return; }
+    
+    await syncData();
+    currentUser = users.find(u => u.student_id === id);
+    localStorage.setItem('currentUser', JSON.stringify(currentUser));
+    
+    if (role === 'admin') {
+      document.body.classList.add('is-admin');
+      show('screen-bookings');
+    } else {
+      document.body.classList.add('is-student');
+      document.getElementById('welcomeName').textContent = currentUser.name;
+      show('screen-search');
+    }
+  }
+
+  async function login() {
+    const id = document.getElementById('loginId').value.trim();
+    if (!id) { document.getElementById('loginError').textContent = "Please enter your ID."; return; }
+    
+    await syncData();
+    const user = users.find(u => u.student_id === id);
+    
+    if (!user) { document.getElementById('loginError').textContent = "Account not found. Please register."; return; }
+    
+    currentUser = user;
+    localStorage.setItem('currentUser', JSON.stringify(currentUser));
+    
+    if (currentUser.role === 'admin') {
+      document.body.classList.add('is-admin');
+      document.body.classList.remove('is-student');
+      show('screen-bookings');
+    } else {
+      document.body.classList.remove('is-admin');
+      document.body.classList.add('is-student');
+      document.getElementById('welcomeName').textContent = currentUser.name;
+      checkBanAndRoute();
+    }
+  }
+
+  function logout() {
+    currentUser = null;
+    localStorage.removeItem('currentUser');
+    document.body.classList.remove('is-admin');
+    document.body.classList.remove('is-student');
+    document.getElementById('loginId').value = "";
+    show('screen-login');
+  }
+
+  function checkBanAndRoute() {
+    const banUntil = bannedUsers[currentUser.student_id];
+    if (banUntil && Date.now() < banUntil) {
+      show('screen-bookings');
+    } else {
+      show('screen-search');
+    }
+  }
+
+  function checkBan() {
+    const banUntil = bannedUsers[currentUser.student_id];
+    const btn = document.querySelector('.btn-search');
+    if (banUntil && Date.now() < banUntil) {
+      document.getElementById('searchError').textContent = "Your account is suspended for 24h due to a no-show.";
+      btn.disabled = true;
+    } else {
+      document.getElementById('searchError').textContent = "";
+      btn.disabled = false;
+    }
+  }
+
+  function searchRooms() {
+    if (bannedUsers[currentUser.student_id] && Date.now() < bannedUsers[currentUser.student_id]) return;
+
+    const date = document.getElementById("date").value;
+    const time = document.getElementById("time").value;
+    const duration = Number(document.getElementById("duration").value);
+    const capacity = Number(document.getElementById("capacity").value);
+    
+    if (!date || !time) { document.getElementById('searchError').textContent = "Please choose a date and time."; return; }
+    document.getElementById('searchError').textContent = "";
+    currentSearch = { date, time, duration, capacity };
+
+    document.getElementById("resultsSummary").textContent = `Showing all rooms for ${date} at ${time}`;
+    const list = document.getElementById("roomList");
+    list.innerHTML = "";
+    
+    ROOMS.forEach(r => {
+      const isCapacityMatch = r.capacity >= capacity;
+      const isNotBooked = !isBooked(r.id, date, time, duration);
+      const isAvailable = isCapacityMatch && isNotBooked;
+      
+      const equipText = r.equipment.length ? r.equipment.join(", ") : "Standard Room";
+      let badge = isAvailable ? `<span class="badge">Available</span>` : `<span class="badge unavailable">Unavailable</span>`;
+      let btn = isAvailable ? `<button class="btn-primary" onclick="selectRoom('${r.id}')">Reserve</button>` : `<button class="btn-primary" disabled>Not Available</button>`;
+      
+      list.innerHTML += `
+        <div class="room-card" style="opacity: ${isAvailable ? '1' : '0.6'}">
+          <img src="${r.img}" class="room-img" alt="${r.name}">
+          <div class="room-info">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+              <div class="room-title">${r.name}</div>
+              ${badge}
+            </div>
+            <div class="room-badges">
+              <span class="badge blue">Capacity: ${r.capacity}</span>
+              <span class="badge blue">${r.location}</span>
+              ${r.accessible ? '<span class="badge">Accessible</span>' : ''}
+            </div>
+            <div class="room-features">
+              <strong>Features:</strong> ${equipText}<br>
+              ${!isCapacityMatch ? '<span style="color:var(--danger)">- Too small for your group size</span><br>' : ''}
+              ${!isNotBooked ? '<span style="color:var(--danger)">- Already booked for this time</span>' : ''}
+            </div>
+            <div class="room-action">${btn}</div>
+          </div>
+        </div>
+      `;
+    });
+    show("screen-results");
+  }
+
+  function selectRoom(id) {
+    selectedRoom = ROOMS.find(r => r.id === id);
+    const s = currentSearch;
+    document.getElementById("reviewCard").innerHTML = `
+      <h3 style="color:var(--primary); font-size:1.5rem; margin-bottom:10px;">${selectedRoom.name}</h3>
+      <img src="${selectedRoom.img}" style="width:100%; height:200px; object-fit:cover; border-radius:6px; margin-bottom:15px;">
+      <p style="margin-bottom:8px;"><strong>Location:</strong> ${selectedRoom.location}</p>
+      <p style="margin-bottom:8px;"><strong>Capacity:</strong> ${selectedRoom.capacity} people</p>
+      <p style="margin-bottom:8px;"><strong>Accessibility:</strong> ${selectedRoom.accessible ? "Wheelchair Accessible" : "Standard Access"}</p>
+      <hr style="margin:15px 0; border:0; border-top:1px solid #eee;">
+      <p style="margin-bottom:8px;"><strong>Date:</strong> ${s.date}</p>
+      <p style="margin-bottom:8px;"><strong>Time:</strong> ${s.time}</p>
+      <p><strong>Duration:</strong> ${s.duration} hour(s)</p>
+    `;
+    document.getElementById("confirmation").style.display = "none";
+    document.getElementById("reviewError").textContent = "";
+    show("screen-review");
+  }
+
+  async function confirmBooking() {
+    const s = currentSearch;
+    if (isBooked(selectedRoom.id, s.date, s.time, s.duration)) {
+      document.getElementById("reviewError").textContent = "Sorry, this room was just booked by someone else.";
+      return;
+    }
+
+    if (!confirm(`Are you sure you want to book ${selectedRoom.name} on ${s.date} at ${s.time}?`)) return;
+    
+    const ref = "BK-" + Math.floor(100000 + Math.random() * 900000);
+    
+    const { error } = await supabaseClient.from('bookings').insert([{
+      user_id: currentUser.student_id, user_name: currentUser.name,
+      room_id: selectedRoom.id, room_name: selectedRoom.name,
+      date: s.date, time: s.time, duration: s.duration, ref: ref, checked_in: false
+    }]);
+
+    if (error) { document.getElementById('reviewError').textContent = "Error: " + error.message; return; }
+    
+    await syncData();
+    document.getElementById("reviewError").textContent = "";
+    const box = document.getElementById("confirmation");
+    box.style.display = "block";
+    box.innerHTML = `
+      <h3 style="color:var(--success); margin-bottom:10px;">✓ Booking Confirmed!</h3>
+      <p><strong>Reference:</strong> ${ref}</p>
+      <p><strong>Room:</strong> ${selectedRoom.name} on ${s.date} at ${s.time}</p>
+      <button class="btn-primary" style="margin-top:15px;" onclick="show('screen-bookings')">Go to My Bookings</button>
+    `;
+  }
+
+  async function renderBookings() {
+    await syncData();
+
+    if (currentUser && currentUser.role === 'admin') {
+      document.getElementById('totalUsers').textContent = users.length;
+      document.getElementById('totalBookings').textContent = bookings.length;
+      document.getElementById('totalRooms').textContent = ROOMS.length;
+      document.getElementById('availableRooms').textContent = ROOMS.filter(r => !isCurrentlyBooked(r.id)).length;
+
+      const userList = document.getElementById('adminUserListContent');
+      userList.innerHTML = users.map(u => {
+        const isBanned = bannedUsers[u.student_id] && Date.now() < bannedUsers[u.student_id];
+        let badge = isBanned ? `<span class="badge banned">Banned</span>` : `<span class="badge">Active</span>`;
+        let actionBtns = "";
+        if (u.role !== 'admin') {
+          actionBtns += isBanned 
+            ? `<button class="btn-success" style="padding:4px 8px; font-size:0.8rem; margin-right:5px;" onclick="toggleBan('${u.student_id}')">Unban</button>`
+            : `<button class="btn-danger" style="padding:4px 8px; font-size:0.8rem; margin-right:5px;" onclick="toggleBan('${u.student_id}')">Ban 24h</button>`;
+          actionBtns += `<button class="btn-delete" style="padding:4px 8px; font-size:0.8rem;" onclick="deleteUser('${u.student_id}')">Delete</button>`;
+        }
+        return `<div class="user-row"><div><strong>${u.name}</strong> (ID: ${u.student_id}) - <span class="muted">${u.role}</span> ${badge}</div><div>${actionBtns}</div></div>`;
+      }).join("");
+
+      const bookingList = document.getElementById('adminBookingListContent');
+      bookingList.innerHTML = bookings.length === 0 ? "<p class='muted'>No bookings in system.</p>" : bookings.map(b => `
+        <div class="booking-item">
+          <div class="booking-info">
+            <h4>${b.room_name}</h4>
+            <p><strong>User:</strong> ${b.user_name} (ID: ${b.user_id})</p>
+            <p><strong>Date/Time:</strong> ${b.date} at ${b.time} (${b.duration}h)</p>
+            <p>Status: ${b.checked_in ? '<span style="color:green">✅ Checked In</span>' : '<span style="color:red">❌ No Check-in</span>'}</p>
+          </div>
+          <div class="booking-actions"><button class="btn-danger" onclick="staffForceCancel('${b.ref}')">Force Cancel</button></div>
+        </div>
+      `).join("");
+      return;
+    }
+
+    const list = document.getElementById("bookingsList");
+    const banWarning = document.getElementById("banWarning");
+    const banUntil = bannedUsers[currentUser.student_id];
+    
+    if (banUntil && Date.now() < banUntil) {
+      banWarning.style.display = 'block';
+      const hrs = Math.ceil((banUntil - Date.now()) / 3600000);
+      banWarning.innerHTML = `<h3 style="color:var(--danger); margin-bottom:5px;">Account Suspended</h3><p>You missed a check-in. You are banned for ${hrs} more hour(s).</p>`;
+    } else {
+      banWarning.style.display = 'none';
+    }
+
+    const myBookings = bookings.filter(b => b.user_id === currentUser.student_id);
+    
+    if (myBookings.length === 0) {
+      list.innerHTML = `<div style="text-align:center; padding:40px;">You have no upcoming bookings. <br><br><button class="btn-primary" onclick="show('screen-search')">Find a room</button></div>`;
+    } else {
+      list.innerHTML = myBookings.map(b => {
+        let actionBtn = `<button class="btn-danger" onclick="cancelBooking('${b.ref}')">Cancel</button>`;
+        let badge = `<span class="badge">Confirmed - Awaiting Check-in</span>`;
+        if (b.checked_in) {
+          badge = `<span class="badge">Checked In</span>`;
+          actionBtn = ""; 
+        } else {
+           actionBtn = `<button class="btn-success" onclick="checkIn('${b.ref}')">Check In</button> ` + actionBtn;
+        }
+        return `
+          <div class="booking-item">
+            <div class="booking-info">
+              <h4>${b.room_name}</h4>
+              <p><strong>Date:</strong> ${b.date} &nbsp;|&nbsp; <strong>Time:</strong> ${b.time} (${b.duration}h)</p>
+              <p class="muted" style="margin-top:5px;">Ref: ${b.ref}</p>
+              <div style="margin-top:10px;">${badge}</div>
+            </div>
+            <div class="booking-actions">${actionBtn}</div>
+          </div>
+        `;
+      }).join("");
+    }
+  }
+
+  async function checkIn(ref) {
+    if (confirm("Are you sure you want to check in? You cannot undo this action.")) {
+      await supabaseClient.from('bookings').update({ checked_in: true }).eq('ref', ref);
+      await syncData();
+      renderBookings();
+    }
+  }
+
+  async function cancelBooking(ref) {
+    if (confirm("Are you sure you want to cancel this booking?")) {
+      await supabaseClient.from('bookings').delete().eq('ref', ref);
+      await syncData();
+      renderBookings();
+    }
+  }
+
+  async function staffForceCancel(ref) {
+    if (confirm("Admin: Force cancel this booking?")) {
+      await supabaseClient.from('bookings').delete().eq('ref', ref);
+      await syncData();
+      renderBookings();
+    }
+  }
+
+  async function toggleBan(userId) {
+    const isCurrentlyBanned = bannedUsers[userId] && Date.now() < bannedUsers[userId];
+    if (confirm(`Are you sure you want to ${isCurrentlyBanned ? 'remove the ban' : 'ban this user'}?`)) {
+      if (isCurrentlyBanned) {
+        await supabaseClient.from('bans').delete().eq('user_id', userId);
+      } else {
+        await supabaseClient.from('bans').upsert({ user_id: userId, ban_until: Date.now() + (24 * 60 * 60 * 1000) });
+      }
+      await syncData();
+      renderBookings();
+    }
+  }
+
+  async function deleteUser(userId) {
+    if (confirm("Are you sure you want to permanently delete this user and their bookings?")) {
+      await supabaseClient.from('users').delete().eq('student_id', userId);
+      await supabaseClient.from('bookings').delete().eq('user_id', userId);
+      await supabaseClient.from('bans').delete().eq('user_id', userId);
+      await syncData();
+      renderBookings();
+    }
+  }
+
+  function showRoomModal(type) {
+    const modal = document.getElementById('roomModal');
+    const title = document.getElementById('modalTitle');
+    const body = document.getElementById('modalBody');
+    let roomsToShow = type === 'all' ? ROOMS : ROOMS.filter(r => !isCurrentlyBooked(r.id));
+    title.textContent = type === 'all' ? "All Rooms" : "Currently Available Rooms";
+    body.innerHTML = roomsToShow.map(r => `<div style="border-bottom: 1px solid #eee; padding: 10px 0;"><strong style="color: var(--primary);">${r.name}</strong><br><span class="muted">${r.location} | Capacity: ${r.capacity}</span></div>`).join("");
+    modal.style.display = 'flex';
+  }
+
+  function closeModal() { document.getElementById('roomModal').style.display = 'none'; }
+
+  function isBooked(roomId, date, time, duration) {
+    return bookings.some(b => b.room_id === roomId && b.date === date && overlaps(b.time, b.duration, time, duration));
+  }
+
+  function isCurrentlyBooked(roomId) {
+    const now = new Date();
+    const todayStr = now.toISOString().slice(0,10);
+    const currentTimeMins = now.getHours() * 60 + now.getMinutes();
+    return bookings.some(b => {
+      if (b.room_id !== roomId || b.date !== todayStr) return false;
+      const startMins = toMin(b.time);
+      const endMins = startMins + b.duration * 60;
+      return currentTimeMins >= startMins && currentTimeMins < endMins;
+    });
+  }
+
+  function overlaps(t1, d1, t2, d2) {
+    const s1 = toMin(t1), e1 = s1 + d1 * 60;
+    const s2 = toMin(t2), e2 = s2 + d2 * 60;
+    return s1 < e2 && s2 < e1;
+  }
+
+  function toMin(t) { const [h,m] = t.split(":").map(Number); return h*60 + m; }
+
+  async function autoProcessNoShows() {
+    let changed = false;
+    const now = new Date();
+    const todayStr = now.toISOString().slice(0,10);
+    const currentTimeMins = now.getHours() * 60 + now.getMinutes();
+    const activeBookings = [];
+    
+    for (const b of bookings) {
+      if (b.checked_in) { activeBookings.push(b); continue; }
+      if (b.date === todayStr) {
+        const startMins = toMin(b.time);
+        if (currentTimeMins > startMins + 25) {
+          await supabaseClient.from('bans').upsert({ user_id: b.user_id, ban_until: Date.now() + (24 * 60 * 60 * 1000) });
+          await supabaseClient.from('bookings').delete().eq('ref', b.ref);
+          changed = true;
+        } else {
+          activeBookings.push(b);
+        }
+      } else if (b.date < todayStr) {
+        await supabaseClient.from('bans').upsert({ user_id: b.user_id, ban_until: Date.now() + (24 * 60 * 60 * 1000) });
+        await supabaseClient.from('bookings').delete().eq('ref', b.ref);
+        changed = true;
+      } else {
+        activeBookings.push(b);
+      }
+    }
+    if (changed) await syncData();
+  }
+</script>
+</body>
+</html>
