@@ -414,29 +414,62 @@
     }
   }
 
-  function searchRooms() {
+      function searchRooms() {
     if (currentUser.role === 'admin') {
-    alert("Administrators cannot book rooms. Please use the Admin Dashboard.");
-    return;
-  }
+      alert("Administrators cannot book rooms. Please use the Admin Dashboard.");
+      return;
+    }
     if (bannedUsers[currentUser.student_id] && Date.now() < bannedUsers[currentUser.student_id]) return;
 
-    const date = document.getElementById("date").value;
-    const time = document.getElementById("time").value;
+    const dateVal = document.getElementById("date").value;
+    const timeVal = document.getElementById("time").value;
     const duration = Number(document.getElementById("duration").value);
     const capacity = Number(document.getElementById("capacity").value);
     
-    if (!date || !time) { document.getElementById('searchError').textContent = "Please choose a date and time."; return; }
-    document.getElementById('searchError').textContent = "";
-    currentSearch = { date, time, duration, capacity };
+    if (!dateVal || !timeVal) { document.getElementById('searchError').textContent = "Please choose a date and time."; return; }
+    
+    // --- NEW OPERATING HOURS CHECK ---
+    const dateObj = new Date(dateVal + 'T00:00:00');
+    const dayOfWeek = dateObj.getDay(); // 0 = Sunday, 6 = Saturday
+    
+    let openMins, closeMins;
 
-    document.getElementById("resultsSummary").textContent = `Showing all rooms for ${date} at ${time}`;
+    if (dayOfWeek === 0 || dayOfWeek === 6) {
+      // Weekend hours: 10:00 AM to 4:00 PM
+      openMins = toMin("10:00"); 
+      closeMins = toMin("16:00"); 
+    } else {
+      // Weekday hours: 8:00 AM to 8:00 PM
+      openMins = toMin("08:00");
+      closeMins = toMin("20:00");
+    }
+
+    const startMins = toMin(timeVal);
+    const endMins = startMins + (duration * 60);
+
+    if (startMins < openMins) {
+      const timeStr = dayOfWeek === 0 || dayOfWeek === 6 ? "10:00 AM" : "8:00 AM";
+      document.getElementById('searchError').textContent = `The library opens at ${timeStr} on this day. Please select a later start time.`;
+      return;
+    }
+
+    if (endMins > closeMins) {
+      const timeStr = dayOfWeek === 0 || dayOfWeek === 6 ? "4:00 PM" : "8:00 PM";
+      document.getElementById('searchError').textContent = `A ${duration}-hour booking starting at ${timeVal} would end after ${timeStr}. Please choose an earlier start time or shorter duration.`;
+      return;
+    }
+    // ----------------------------------
+
+    document.getElementById('searchError').textContent = "";
+    currentSearch = { date: dateVal, time: timeVal, duration, capacity };
+
+    document.getElementById("resultsSummary").textContent = `Showing all rooms for ${dateVal} at ${timeVal}`;
     const list = document.getElementById("roomList");
     list.innerHTML = "";
     
     ROOMS.forEach(r => {
       const isCapacityMatch = r.capacity >= capacity;
-      const isNotBooked = !isBooked(r.id, date, time, duration);
+      const isNotBooked = !isBooked(r.id, dateVal, timeVal, duration);
       const isAvailable = isCapacityMatch && isNotBooked;
       
       const equipText = r.equipment.length ? r.equipment.join(", ") : "Standard Room";
